@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+
+<title>Jarvis • CHSL 2027 Tracker</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0}header{background:#172554;color:white;padding:24px 18px 22px}
+header h1{margin:0;font-size:24px}header p{margin:7px 0 0;color:#dbeafe;font-size:14px}
+main{max-width:760px;margin:auto;padding:16px;display:grid;gap:14px}
+.card{background:white;border:1px solid #e3e9f2;border-radius:16px;padding:16px;box-shadow:0 3px 12px #15294b0a}
+h2{font-size:17px;margin:0 0 12px}.muted{color:#64748b;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{font-size:13px;color:#475569;display:block;margin-bottom:5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white}
+.field{flex:1;min-width:125px}button{border:0;border-radius:10px;padding:11px 14px;font-weight:650;background:#1d4ed8;color:white;font:inherit;cursor:pointer}
+button.secondary{background:#e8eef9;color:#1e3a8a}button.danger{background:#fee2e2;color:#991b1b}
+.subject{display:grid;grid-template-columns:1fr 100px 85px;gap:8px;align-items:center;margin:9px 0}
+.subject span{font-size:14px;font-weight:600}.subject input{padding:9px}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f1f5f9;padding:12px;border-radius:12px}.stat b{display:block;font-size:21px}.stat small{color:#64748b}
+.progress{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:8px}.bar{height:100%;background:#2563eb;width:0}
+ul{padding-left:19px;margin:8px 0}li{margin:5px 0;font-size:14px}
+textarea{min-height:80px;resize:vertical}
+footer{text-align:center;color:#64748b;font-size:12px;padding:8px 18px 24px}
+@media(max-width:420px){.subject{grid-template-columns:1fr 75px 75px}.stat b{font-size:18px}}
+</style>
+</head>
+<body>
+<header><h1>Jarvis • CHSL 2027</h1><p>Your simple study tracker — private, phone-friendly, no subscription.</p></header>
+<main>
+<section class="card">
+<h2>Today's study log</h2>
+<div class="row">
+ <div class="field"><label for="day">Date</label><input id="day" type="date"></div>
+ <div class="field"><label for="questions">Questions attempted</label><input id="questions" type="number" min="0" placeholder="e.g. 40"></div>
+ <div class="field"><label for="correct">Correct answers</label><input id="correct" type="number" min="0" placeholder="e.g. 32"></div>
+</div>
+<p class="muted">Enter actual study minutes for each subject. Sunday is your rest day — no target pressure.</p>
+<div id="subjects"></div>
+<div class="field"><label for="notes">What did I learn / mistakes to fix?</label><textarea id="notes" placeholder="Example: Percentage shortcuts; revise ratio questions..."></textarea></div>
+<div class="row" style="margin-top:12px"><button id="save">Save today's report</button><button class="secondary" id="share">Copy report for Jarvis</button></div>
+<p id="status" class="muted" aria-live="polite"></p>
+<div id="manualCopyWrap" style="display:none;margin-top:10px">
+ <label for="manualCopy">Manual copy: long-press the text, choose Select all, then Copy</label>
+ <textarea id="manualCopy" readonly></textarea>
+</div>
+</section>
+<section class="card">
+<h2>Progress snapshot</h2>
+<div class="statgrid">
+ <div class="stat"><b id="totalHours">0h</b><small>Total study time</small></div>
+ <div class="stat"><b id="days">0</b><small>Study days logged</small></div>
+ <div class="stat"><b id="avgAccuracy">—</b><small>Average accuracy</small></div>
+</div>
+<div style="margin-top:14px"><div class="row" style="justify-content:space-between"><b style="font-size:14px">Today's target</b><span id="targetText" class="muted">0 / 420 min</span></div><div class="progress"><div class="bar" id="bar"></div></div></div>
+</section>
+<section class="card">
+<h2>Recent reports</h2><div id="history" class="muted">No reports saved yet.</div>
+<div class="row" style="margin-top:12px"><button class="secondary" id="export">Download backup (CSV)</button><button class="danger" id="clear">Clear all data</button></div>
+</section>
+<section class="card">
+<h2>How Jarvis and you will track together</h2>
+<ul>
+<li>Save your report here after studying.</li>
+<li>Tap <b>Copy report for Jarvis</b> and paste it into this ChatGPT chat.</li>
+<li>I'll review your hours, questions, accuracy and weak topics, then set your next target.</li>
+<li>Your reports stay on this device unless you copy/export them. This page does not automatically send data to ChatGPT.</li>
+</ul>
+<p class="muted">Targets: Maths 150 min • Reasoning 60 min • English 60 min • GK/GS 60 min • Revision/PYQ 60 min • Computer/Typing 30 min. Weekly mock and review on Saturday; Sunday rest.</p>
+</section>
+</main>
+<footer>Made for your CHSL 2027 preparation • Data is stored in this browser on this phone.</footer>
+<script>
+const subjects=[["Maths",150],["Reasoning",60],["English",60],["GK / GS",60],["Revision + PYQ",60],["Computer + Typing",30]];
+const $=id=>document.getElementById(id);
+const key="jarvis_chsl_2027_reports_v1";
+let reports=JSON.parse(localStorage.getItem(key)||"{}");
+const today=new Date(); const localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$("day").value=localDate;
+$("subjects").innerHTML=subjects.map(([name,target],i)=>`<div class="subject"><span>${name}<small class="muted"> / ${target} min target</small></span><input type="number" min="0" id="s${i}" placeholder="Minutes" inputmode="numeric"><span class="muted">min</span></div>`).join("");
+function loadDay(){
+ const r=reports[$("day").value]||{};
+ subjects.forEach((_,i)=>$("s"+i).value=r.minutes?.[i]??"");
+ $("questions").value=r.questions??"";$("correct").value=r.correct??"";$("notes").value=r.notes??"";
+ render();
+}
+function current(){
+ const minutes=subjects.map((_,i)=>Math.max(0,Number($("s"+i).value)||0));
+ return {date:$("day").value,minutes,questions:Math.max(0,Number($("questions").value)||0),correct:Math.max(0,Number($("correct").value)||0),notes:$("notes").value.trim()};
+}
+function save(){
+ const r=current(); if(!r.date){$("status").textContent="Please choose a date.";return}
+ if(r.correct>r.questions){$("status").textContent="Correct answers cannot exceed questions attempted.";return}
+ reports[r.date]=r;localStorage.setItem(key,JSON.stringify(reports));$("status").textContent="Saved on this phone. Copy the report and send it to Jarvis for review.";render();
+}
+function reportText(r){
+ const total=r.minutes.reduce((a,b)=>a+b,0),acc=r.questions?Math.round(r.correct/r.questions*100):null;
+ return `CHSL 2027 DAILY REPORT — ${r.date}\n`+subjects.map(([n],i)=>`${n}: ${r.minutes[i]} min`).join("\n")+`\nTotal: ${total} min (${(total/60).toFixed(1)} hours)\nQuestions: ${r.questions}; Correct: ${r.correct}; Accuracy: ${acc===null?"not recorded":acc+"%"}\nNotes: ${r.notes||"None"}\nPlease analyse my progress and give me tomorrow's targets.`;
+}
+async function copyReport(){
+ const r=reports[$("day").value]||current();
+ const txt=reportText(r);
+ let copied=false;
+ try{
+   if(navigator.clipboard && window.isSecureContext){
+     await navigator.clipboard.writeText(txt);
+     copied=true;
+   }
+ }catch(e){}
+ if(!copied){
+   const box=document.createElement("textarea");
+   box.value=txt; box.setAttribute("readonly","");
+   box.style.position="fixed"; box.style.left="-9999px"; box.style.top="0";
+   document.body.appendChild(box); box.focus(); box.select(); box.setSelectionRange(0,box.value.length);
+   try{copied=document.execCommand("copy")}catch(e){}
+   box.remove();
+ }
+ if(copied){
+   $("status").textContent="Copied! Ebar ChatGPT message box-e long-press kore Paste koro.";
+ }else{
+   $("status").textContent="Auto-copy blocked. Nicher report box theke text select kore Copy koro.";
+   $("manualCopy").value=txt;
+   $("manualCopyWrap").style.display="block";
+   $("manualCopy").focus(); $("manualCopy").select();
+ }
+}
+function render(){
+ const vals=Object.values(reports),sum=vals.reduce((a,r)=>a+r.minutes.reduce((x,y)=>x+y,0),0);
+ const q=vals.reduce((a,r)=>a+r.questions,0),c=vals.reduce((a,r)=>a+r.correct,0);
+ $("totalHours").textContent=(sum/60).toFixed(1)+"h";$("days").textContent=vals.length;
+ $("avgAccuracy").textContent=q?Math.round(c/q*100)+"%":"—";
+ const r=reports[$("day").value]||current(),mins=r.minutes.reduce((a,b)=>a+b,0);
+ $("targetText").textContent=`${mins} / 420 min`; $("bar").style.width=Math.min(100,mins/420*100)+"%";
+ const recent=Object.keys(reports).sort().reverse().slice(0,7);
+ $("history").innerHTML=recent.length?recent.map(d=>{let x=reports[d],m=x.minutes.reduce((a,b)=>a+b,0);return `<div style="padding:9px 0;border-bottom:1px solid #e2e8f0"><b>${d}</b> — ${(m/60).toFixed(1)}h · ${x.questions?Math.round(x.correct/x.questions*100)+"% accuracy":"no questions logged"}</div>`}).join(""):"No reports saved yet.";
+}
+$("save").onclick=save;$("share").onclick=copyReport;$("day").onchange=loadDay;
+$("export").onclick=()=>{let rows=["Date,Subject,Minutes,Questions,Correct,Notes"];Object.values(reports).sort((a,b)=>a.date.localeCompare(b.date)).forEach(r=>subjects.forEach(([n],i)=>rows.push([r.date,n,r.minutes[i],r.questions,r.correct,JSON.stringify(r.notes)].join(","))));let blob=new Blob([rows.join("\n")],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="CHSL_2027_study_log.csv";a.click();URL.revokeObjectURL(a.href)};
+$("clear").onclick=()=>{if(confirm("Delete every saved report on this browser? This cannot be undone.")){reports={};localStorage.removeItem(key);loadDay();$("status").textContent="All local reports cleared."}};
+loadDay();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }</script>
+</body></html>

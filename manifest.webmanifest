@@ -1,0 +1,18 @@
+{
+  "name": "Jarvis CHSL 2027 Tracker",
+  "short_name": "Jarvis CHSL",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#172554",
+  "description": "Private offline-first study tracker for CHSL 2027.",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
